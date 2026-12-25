@@ -33,6 +33,7 @@
   }
   const hann = n => { const w = new Float32Array(n); let s = 0; for (let i = 0; i < n; i++) s += w[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1)); for (let i = 0; i < n; i++) w[i] *= 2 / s; return w; };
 
+  const WEAK = [0.3, 0.6];                      // «удар у клавішу, що дзвенить»: частка нового в спектрі й поріг довіри до очікуваного
   const LO = 36, HI = 96;                       // C2 … C7
   const WN = [1, 0.9, 0.75, 0.6, 0.45, 0.35, 0.28, 0.2];
 
@@ -81,7 +82,7 @@
       const prev = F[F.length - 2] || 0;
       const since = (this.total - this.lastOnset) / this.sr;
       const thr = Math.max(0.16, med * 1.7 + 0.1);
-      if (this.enabled && !this.pending && f > thr && f > prev && since > 0.09 && rms > Math.max(this.floor * 2, 0.0006)) {
+      if (this.enabled && !this.pending && f > thr && f > prev && since > 0.09 && rms > Math.max(this.floor * 1.25, 0.0006)) {
         // удар: запам'ятовуємо спектр безпосередньо до нього
         const at = this.total - this.hop * 2;
         this._slice(at, this.pitchN, this.tmpL); this.fftL.mag(this.tmpL, this.winL, this.B);
@@ -107,14 +108,15 @@
       this._slice(this.total, this.pitchN, this.tmpL);
       const { A, B, D } = this; this.fftL.mag(this.tmpL, this.winL, A);
       const kHz = this.padN / this.sr, top = Math.min(D.length - 2, Math.floor(5200 * kHz));
-      let sum = 0, max = 0;
-      for (let i = 0; i < top; i++) { const d = A[i] - B[i] * 0.95; D[i] = d > 0 ? d : 0; sum += D[i]; if (D[i] > max) max = D[i]; }
+      let max = 0, all = 0;
+      for (let i = 0; i < top; i++) { const d = A[i] - B[i] * 0.95; D[i] = d > 0 ? d : 0; if (D[i] > max) max = D[i]; if (A[i] > all) all = A[i]; }
+      const weak = max < all * WEAK[0];   // удар був, а нового в спектрі мало: б'ють клавішу, яка ще дзвенить (педаль)
       if (max < Math.max(this.floor * 0.35, 1.5e-5)) return null;
       const sal = this.salience(D, max);
       let best = LO; for (let m = LO; m <= HI; m++) if (sal[m] > sal[best]) best = m;
       const clarity = this.explained(D, best, top);
-      if (clarity < 0.2) return null;
-      return { midi: best, sal, best: sal[best], clarity, cents: this.deviation(D, best), glide: this.glide(D, best), level: max };
+      if (clarity < 0.2 && !weak) return null;
+      return { weak, midi: best, sal, best: sal[best], clarity, cents: this.deviation(D, best), glide: this.glide(D, best), level: max };
     }
     partial(m, n) { const f0 = 440 * Math.pow(2, (m - 69 + this.tune) / 12); return n * f0 * Math.sqrt(1 + 0.0004 * n * n); }
     peak(D, f, cents) {
@@ -184,12 +186,50 @@
   function judge(ev, expected, cents = 0) {
     if (ev.glide > 60 && Math.abs(ev.cents - cents) > 25) return [];   // схоже на голос
     const fold = pc => { let v = 0; for (let m = LO; m <= HI; m++) if (pcOf(m) === pc && ev.sal[m] > v) v = ev.sal[m]; return v; };
-    const need = expected.length > 1 ? judge.chord : judge.single;
+    const need = ev.weak ? WEAK[1] : expected.length > 1 ? judge.chord : judge.single;
     return expected.filter(m => pcOf(m) === pcOf(ev.midi) || Math.max(ev.sal[m] || 0, fold(pcOf(m)) * 0.9) >= ev.best * need);
   }
   judge.chord = 0.52; judge.single = 0.88;
   // чи варто вважати почуте помилкою гравця (а не розмовою, стуком чи скрипом)
-  const sure = (ev, cents = 0) => ev.glide <= 40 && ev.clarity > 0.5 && ev.best > 0.4 && Math.abs(ev.cents - cents) < 30;
+  const sure = (ev, cents = 0) => !ev.weak && ev.glide <= 40 && ev.clarity > 0.5 && ev.best > 0.4 && Math.abs(ev.cents - cents) < 30;
 
-  root.PianoEar = PianoEar; root.earJudge = judge; root.earSure = sure; root.EarFFT = FFT;
+  /* Іде за людиною нотами. ev — події пісні (e.m — клавіші разом, e.t — чверть), h — почуте: { time, sure, hits(клавіші) }.
+     В уроці чекає на кожну ноту. На сцені (stage) не зупиняє музику: пропущене минає, а якщо відстав — наздоганяє за двома останніми звуками. */
+  class Follower {
+    constructor(ev, stage) { this.ev = ev; this.stage = !!stage; this.i = 0; this.pend = ev[0].m.slice(); this.prev = null; this.okPc = -1; this.okAt = -9; this.log = []; this.miss = 0; this.off = 0; }
+    get done() { return this.i >= this.ev.length; }
+    go(k) { this.i = k; this.pend = this.done ? [] : this.ev[k].m.slice(); }
+    // секунд на чверть за останніми влучаннями
+    tempo() { const L = this.log.slice(-7), r = []; for (let k = 1; k < L.length; k++) if (L[k][0] > L[k - 1][0]) r.push((L[k][1] - L[k - 1][1]) / (L[k][0] - L[k - 1][0])); return r.length < 2 ? 0 : r.sort((a, b) => a - b)[r.length >> 1]; }
+    steady() { const L = this.log.slice(-6), q = this.tempo(); if (L.length < 5 || !q) return false; for (let k = 1; k < L.length; k++) if (Math.abs((L[k][1] - L[k - 1][1]) / ((L[k][0] - L[k - 1][0]) * q) - 1) > .28) return false; return true; }
+    feed(h) {
+      const { ev } = this, out = { skip: [], hits: [], at: -1, wrong: false, full: false }, top = k => Math.max(...ev[k].m); if (this.done) return out;
+      let hits = h.hits(this.pend);
+      if (!hits.length) {
+        const part = this.pend.length < ev[this.i].m.length; let to = -1;
+        if (ev[this.i + 1] && (part || (this.stage && (h.sure || h.firm))) && h.hits([top(this.i + 1)]).length) to = this.i + 1;
+        else if (this.stage && (h.sure || h.firm) && this.off && this.prev && h.time - this.prev.time < 4) for (let k = this.i + 2; k <= this.i + 7 && k < ev.length; k++) if (h.hits([top(k)]).length && ev[k - 1].m.some(m => this.prev.hits([m]).length)) { to = k; break; }
+        if (to > 0) { // чи пасує пауза до темпу: тоді ноту зіграно, це ми недочули
+          const q = this.tempo(), last = this.log[this.log.length - 1], fits = !this.miss && q && last && Math.abs((h.time - last[1]) / ((ev[to].t - last[0]) * q) - 1) < .33;
+          for (let k = this.i; k < to; k++) out.skip.push({ i: k, part: k === this.i && part, heard: !!fits, left: k === this.i ? this.pend.slice() : ev[k].m.slice() }); this.go(to); hits = h.hits(this.pend);
+        }
+      }
+      // та сама клавіша кілька разів поспіль: якщо за рівного темпу минуло часу на дві, одну ми недочули
+      else if (this.stage && ev[this.i + 1] && this.pend.length === ev[this.i].m.length && ev[this.i + 1].r && ev[this.i].r && ev[this.i + 1].r.m === ev[this.i].r.m && this.steady()) {
+        const q = this.tempo(), last = this.log[this.log.length - 1], at = last[0] + (h.time - last[1]) / q, a = ev[this.i].t, b = ev[this.i + 1].t; if (Math.abs(at - b) < (b - a) * .3 && at - a > (b - a) * .7) { out.skip.push({ i: this.i, part: false, heard: true, left: this.pend.slice() }); this.go(this.i + 1); hits = h.hits(this.pend); }
+      }
+      this.prev = h;
+      if (hits.length) {
+        out.hits = hits; out.at = this.i; if (this.pend.length === ev[this.i].m.length) this.log.push([ev[this.i].t, h.time]); this.pend = this.pend.filter(m => !hits.includes(m)); this.okPc = pcOf(h.midi); this.okAt = h.time; this.miss = this.off = 0;
+        if (!this.pend.length) { out.full = true; this.go(this.i + 1); } return out;
+      }
+      if (h.sure || h.firm) this.off++;
+      if (!h.sure || h.time - this.okAt < .17 || (pcOf(h.midi) === this.okPc && h.time - this.okAt < .45)) return out;
+      out.wrong = true; this.miss++; return out;
+    }
+  }
+
+  // не скрип і не голос, хоч і не досить чітко, щоб дорікати
+  const firm = ev => ev.glide <= 90 && Math.abs(ev.cents) < 32;
+  root.earFirm = firm; root.Follower = Follower; root.PianoEar = PianoEar; root.earJudge = judge; root.earSure = sure; root.EarFFT = FFT;
 })(typeof window !== 'undefined' ? window : globalThis);

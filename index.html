@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <title>Тепліше</title>
-<meta name="claude:search" content="Застосунок, який вчить грати мелодії на справжньому піаніно з нуля, без нот. Телефон слухає інструмент, а піксельний рудий кіт показує на клавіатурі, куди рухати палець: холодно, тепліше, гаряче. Інтерактивний урок гри на фортепіано, перша мелодія — «Щедрик».">
+<meta name="claude:search" content="Застосунок, який вчить грати цілі пісні на справжньому піаніно з нуля, без нот. Мелодія показана як піксельне місто: кожен будинок — один натиск клавіші, зіграна нота запалює вікна. Телефон слухає інструмент, а рудий кіт підказує, куди рухати палець: холодно, тепліше, гаряче. Перша пісня — «Щедрик».">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1b1330">
-<meta name="description" content="Перша мелодія на справжньому піаніно за 10 хвилин. Без нот. Безкоштовно.">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Тепліше">
+<meta name="description" content="Перша пісня на справжньому піаніно, без нот. Безкоштовно.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Тепліше: перша мелодія на піаніно">
-<meta property="og:description" content="Без нот і безкоштовно. Телефон слухає твоє піаніно, а кіт показує, куди рухати палець.">
+<meta property="og:title" content="Тепліше: пісня на піаніно без нот">
+<meta property="og:description" content="Без нот і безкоштовно. Кожна нота — будинок. Зіграєш — у вікнах загоряється світло.">
 <meta property="og:url" content="https://dinis-pylypenko.github.io/teplishe/">
 <meta property="og:image" content="https://dinis-pylypenko.github.io/teplishe/og.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Тепліше">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -29,53 +29,74 @@
     <canvas id="room" role="img" aria-label="Вечір, за вікном сніг. Старе піаніно з гірляндою, на ньому сидить рудий кіт"></canvas>
     <div class="intro">
       <h1>Тепліше</h1>
-      <p id="lead">Перша мелодія на твоєму піаніно — сьогодні. Без нот. Телефон слухає, кіт Бемоль показує, куди рухатися.</p>
-      <button id="go" class="big hot">Зіграти «Щедрик»</button>
-      <p id="gosub" class="small">3 клавіші, до 10 хвилин</p>
+      <p id="lead">Пісня на твоєму піаніно, без нот. Телефон слухає, кіт Бемоль показує, куди рухатися.</p>
+      <button id="go" class="big">Почати зі «Щедрика»</button>
+      <p id="gosub" class="small">3 клавіші, перший результат за 10 хвилин</p>
     </div>
   </section>
-  <section class="book">
-    <h2>Мелодії</h2>
+  <section class="songs">
+    <h2>Кожна пісня — місто</h2>
+    <p class="small">Кожен будинок — одна нота. Зіграєш — у вікнах загориться світло.</p>
     <div id="list"></div>
     <div class="foot"><button id="openset" class="quiet">Налаштування</button><button id="openhow" class="quiet">Як це працює</button></div>
   </section>
 </main>
 
+<main id="song" class="screen" hidden>
+  <div class="scene"><canvas id="town" aria-hidden="true"></canvas>
+    <header><button id="sback" class="ico" aria-label="До пісень"><svg viewBox="0 0 12 12"><path d="M7 1h2v2H7v2H5v2h2v2h2v2H7V9H5V7H3V5h2V3h2z"/></svg></button><span></span><b id="spct"></b></header>
+    <div class="cap"><h1 id="stitle"></h1><p id="sby"></p></div>
+  </div>
+  <div class="panel">
+    <div class="scrub"><button id="scrub" aria-label="Перемотати пісню"><canvas id="mini"></canvas></button><span id="tnow">0:00</span><span id="scue" aria-live="polite"></span><span id="tall"></span></div>
+    <button id="smain" class="big"></button>
+    <div class="acts"><button id="s2" class="quiet"></button><button id="s3" class="quiet"></button></div>
+    <div id="hands" role="radiogroup" aria-label="Якими руками грати"><button data-h="R" role="radio">Правою рукою</button><button data-h="B" role="radio">Двома руками</button></div>
+    <h2>Частини</h2>
+    <div id="parts"></div>
+    <div class="acts" id="own" hidden><button id="osend" class="quiet">Надіслати другові</button><button id="odel" class="quiet">Видалити</button></div>
+  </div>
+</main>
+
 <main id="lesson" class="screen" hidden>
-  <header>
-    <button id="quit" class="ico" aria-label="Вийти"><svg viewBox="0 0 12 12"><path d="M1 1h2v2h2v2h2V3h2V1h2v2H9v2H7v2h2v2h2v2H9V9H7V7H5v2H3v2H1V9h2V7h2V5H3V3H1z"/></svg></button>
-    <div id="pips" role="progressbar" aria-label="Поступ уроку"></div>
-    <button id="mic" class="mic" aria-label="Мікрофон"><i></i><i></i><i></i><i></i><i></i></button>
-  </header>
-  <div class="talk"><p id="say" aria-live="polite"></p><p id="sub"></p></div>
-  <div id="path" aria-hidden="true"><div id="strip"></div></div>
-  <div class="acts"><button id="again" class="quiet">Показати ще раз</button><button id="skip" class="quiet">Далі</button><button id="help" class="quiet" hidden></button></div>
+  <div class="scene"><canvas id="street" aria-hidden="true"></canvas>
+    <header><button id="quit" class="ico" aria-label="Вийти"><svg viewBox="0 0 12 12"><path d="M1 1h2v2h2v2h2V3h2V1h2v2H9v2H7v2h2v2h2v2H9V9H7V7H5v2H3v2H1V9h2V7h2V5H3V3H1z"/></svg></button>
+      <div id="pips" role="progressbar" aria-label="Поступ"></div><canvas id="pmini" hidden></canvas>
+      <button id="mic" class="mic" aria-label="Мікрофон"><i></i><i></i><i></i><i></i><i></i></button></header>
+    <div class="talk" id="talk"><p id="say" aria-live="polite"></p><p id="sub"></p>
+      <div class="tools"><button id="again" class="tool"><svg viewBox="0 0 12 12"><path d="M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V7h2v1h1v1h4V8h1V4H8V3H4v1h2v1H1V1h1v2h2z"/></svg><span>Показати ще</span></button><button id="skip" class="tool"><svg viewBox="0 0 12 12"><path d="M1 1h2v1h1v1h1v1h1v1h1V1h2v10H7V7H6v1H5v1H4v1H3v1H1z"/></svg><span>Далі</span></button><button id="help" class="tool" hidden></button></div>
+      <div id="between" hidden><button id="bgo" class="quiet go"></button><button id="bstop" class="quiet">Досить</button></div></div>
+  </div>
   <div id="kb"><div id="cat"><canvas></canvas><span id="bubble" hidden></span></div><div id="keys"></div></div>
   <div id="ruler" hidden><button data-k="-2" aria-label="Вужчі клавіші">−</button><span>Підганяй до справжніх клавіш</span><button data-k="2" aria-label="Ширші клавіші">+</button></div>
 </main>
 
 <main id="done" class="screen" hidden>
-  <div class="stage"><canvas id="roses" aria-hidden="true"></canvas><div id="bow"></div></div>
-  <div class="res"><h1 id="dtitle"></h1><p id="dtext"></p><div id="dstat"></div>
-    <div id="rec" hidden><p>Запис із твого піаніно</p><audio id="audio" controls></audio></div>
-    <button id="dnext" class="big hot"></button>
-    <div class="acts"><button id="dagain" class="quiet">Зіграти ще раз</button><button id="dhome" class="quiet">До мелодій</button></div>
+  <div class="scene"><canvas id="pano" aria-hidden="true"></canvas><div class="cap"><h1 id="dtitle"></h1><p id="dtext"></p></div></div>
+  <div class="panel">
+    <canvas id="dmini" aria-hidden="true"></canvas>
+    <div id="dstat"></div>
+    <button id="dnext" class="big"></button>
+    <div class="acts"><button id="dagain" class="quiet">Зіграти ще раз</button><button id="dhome" class="quiet">До пісні</button></div>
+    <div id="rec" hidden><p>Запис із твого піаніно</p><audio id="audio" controls></audio><button id="rsend" class="quiet">Надіслати запис</button></div>
   </div>
 </main>
 
 <main id="teach" class="screen" hidden>
-  <header><button id="tquit" class="ico" aria-label="Вийти"><svg viewBox="0 0 12 12"><path d="M1 1h2v2h2v2h2V3h2V1h2v2H9v2H7v2h2v2h2v2H9V9H7V7H5v2H3v2H1V9h2V7h2V5H3V3H1z"/></svg></button><div></div><span id="tmic" class="mic"><i></i><i></i><i></i><i></i><i></i></span></header>
-  <div class="talk"><p id="tsay">Зіграй мелодію, а я запам’ятаю</p><p id="tsub">Або попроси того, хто вміє. По одній клавіші, без поспіху.</p></div>
-  <div id="tpath"><div id="tstrip"></div></div>
-  <div class="acts"><button id="tplay" class="quiet" disabled>Послухати</button><button id="tundo" class="quiet" disabled>Прибрати останню</button></div>
-  <form id="tform"><label for="tname">Назва</label><input id="tname" maxlength="40" placeholder="Мамина колискова" autocomplete="off"><button class="big hot" id="tsave" disabled>Вчити цю мелодію</button></form>
+  <div class="scene"><canvas id="tstreet" aria-hidden="true"></canvas>
+    <header><button id="tquit" class="ico" aria-label="Вийти"><svg viewBox="0 0 12 12"><path d="M1 1h2v2h2v2h2V3h2V1h2v2H9v2H7v2h2v2h2v2H9V9H7V7H5v2H3v2H1V9h2V7h2V5H3V3H1z"/></svg></button><div></div><span id="tmic" class="mic"><i></i><i></i><i></i><i></i><i></i></span></header>
+    <div class="talk"><p id="tsay">Зіграй мелодію, а я запам’ятаю</p><p id="tsub"></p></div></div>
+  <div class="panel"><div class="acts"><button id="tplay" class="quiet" disabled>Послухати</button><button id="tundo" class="quiet" disabled>Прибрати останню</button></div>
+  <form id="tform"><label for="tname">Назва</label><input id="tname" maxlength="40" placeholder="Мамина колискова" autocomplete="off"><button class="big" id="tsave" disabled>Збудувати місто</button></form></div>
 </main>
 
 <dialog id="sheet"><div id="sheetin" tabindex="-1" autofocus></div></dialog>
 <script src="ear.js"></script>
 <script src="songs.js"></script>
+<script src="piano.js"></script>
 <script src="sound.js"></script>
 <script src="cat.js"></script>
+<script src="town.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
